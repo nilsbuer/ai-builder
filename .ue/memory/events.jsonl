@@ -1,3 +1,5 @@
 {"timestamp": "2026-12-22T15:43:06-05:00", "work_item_id": "initial-1", "event_type": "phase_started", "phase": "requirements", "start_commit": "3599d53ce65fd665b67b246b41d9f5aff065529f"}
 {"timestamp": "2026-12-22T15:43:06-05:00", "work_item_id": "initial-1", "event_type": "work_item_opened", "start_commit": "3599d53ce65fd665b67b246b41d9f5aff065529f"}
 {"timestamp": "2026-12-22T15:43:06-05:00", "work_item_id": "initial-1", "event_type": "phase_completed", "phase": "requirements"}
+{"timestamp": "2026-12-22T15:43:06-05:00", "work_item_id": "initial-1", "event_type": "phase_started", "phase": "analysis", "start_commit": "0c4bec62cfa70aaaefd0614d9aca93ea1e71a05b"}
+{"timestamp": "2026-12-22T15:47:26-05:00", "work_item_id": "initial-1", "event_type": "phase_completed", "phase": "analysis"}
