@@ -12,13 +12,16 @@ by UAC when the extension task executes. It orchestrates all components:
 import json
 import platform
 import sys
+from typing import List
 
 from universal_extension import UniversalExtension, ExtensionResult, logger
+from universal_extension.deco.choice import dynamic_choice_command
 from fields.input import InputFields
 from actions.output import ActionOutput
 from actions import ACTION_MAPPER
 from exceptions import ExecutionError, UnexpectedSystemError
 from manager import ExtensionManager
+from utility import AwsClientFactory, AwsRegionProvider, S3Operations
 
 # Extension metadata - UPDATE THESE FROM YOUR ANALYSIS
 EXTENSION_NAME = "ue-aws-object-storage-demo"
@@ -226,52 +229,85 @@ class Extension(UniversalExtension):
 
 
     # ============================================================================
-    # CUSTOMIZE: Add Dynamic Choice Commands (MUST be methods inside Extension class)
+    # Dynamic Choice Commands - region and bucket dropdowns
     # ============================================================================
 
-    # Example dynamic choice command:
-    #
-    # from universal_extension.deco.choice import dynamic_choice_command
-    #
-    # @dynamic_choice_command("field_name")
-    # def get_resources(self, fields: dict) -> ExtensionResult:
-    #     """
-    #     Dynamic choice function for resource selection.
-    #
-    #     Called by UAC when user opens the dropdown for 'field_name'.
-    #     The field_name in decorator MUST match the field's "name" property in template.json.
-    #     The field in template.json MUST have "choiceDynamic": true.
-    #
-    #     Args:
-    #         fields: Current field values (for dependencies)
-    #
-    #     Returns:
-    #         ExtensionResult with values parameter containing list of choices.
-    #         Parameters: rc (int), message (str), values (List[str])
-    #     """
-    #     try:
-    #         logger.info("Fetching available resources")
-    #
-    #         # May depend on other fields (extract as list)
-    #         filter_type = fields.get("filter_type", [""])[0] if fields.get("filter_type") else None
-    #
-    #         # Query resources
-    #         resources = ["resource1", "resource2", "resource3"]
-    #
-    #         logger.info("Found %d resources", len(resources))
-    #         return ExtensionResult(
-    #             rc=0,
-    #             message="Successfully retrieved resources",
-    #             values=resources
-    #         )
-    #
-    #     except Exception as e:
-    #         logger.error("Failed to fetch resources: %s", str(e))
-    #         return ExtensionResult(
-    #             rc=1,
-    #             message=f"Failed to fetch resources: {str(e)}",
-    #             values=[]
-    #         )
+    @dynamic_choice_command("region")
+    def get_region_choices(self, _fields: dict) -> ExtensionResult:
+        """Populate the **region** dropdown with the S3 regions of the AWS SDK.
+
+        The value list comes from the local region metadata of the installed
+        AWS SDK only: no network call, no credential and no field dependency,
+        so ``fields`` is not read. The names are de-duplicated and sorted in
+        ascending alphabetical order.
+
+        Args:
+            _fields: The field values sent by UAC; not read by this handler.
+
+        Returns:
+            ExtensionResult with the region names as values, or an empty list
+            when the metadata could not be read.
+        """
+        try:
+            regions: List[str] = AwsRegionProvider().available_s3_regions()
+            logger.info("Returning %d region choices", len(regions))
+            return ExtensionResult(
+                rc=0,
+                message=f"Retrieved {len(regions)} AWS regions",
+                values=regions,
+            )
+        except ExecutionError as e:
+            logger.error("Returning no region choices: %s", e.message)
+            return ExtensionResult(rc=1, message=e.message, values=[])
+        except Exception as e:
+            message = f"Failed to retrieve the AWS region choices: {e}"
+            logger.error("%s", message)
+            return ExtensionResult(rc=1, message=message, values=[])
+
+    @dynamic_choice_command("bucket")
+    def get_bucket_choices(self, fields: dict) -> ExtensionResult:
+        """Populate the **bucket** dropdown with the buckets of the credential.
+
+        The bucket list is read with the credential of **aws_credential** - the
+        only field this handler reads. The client is bound to ``us-east-1``
+        because ListBuckets is account-global, so the value of the **region**
+        field never affects the returned list.
+
+        Args:
+            fields: The dependency field values sent by UAC; carries the value
+                of **aws_credential**.
+
+        Returns:
+            ExtensionResult with the bucket names as values, or an empty list
+            when no credential is available or the S3 call failed.
+        """
+        try:
+            processed = InputFields.preprocess_fields(fields)
+            input_data = InputFields(**processed, _skip_validation=True)
+
+            if input_data.aws_credential is None:
+                message = "No AWS credential is selected"
+                logger.error("Returning no bucket choices: %s", message)
+                return ExtensionResult(rc=1, message=message, values=[])
+
+            client = AwsClientFactory(
+                input_data.aws_credential
+            ).create_bucket_listing_client()
+            names: List[str] = S3Operations(client).list_bucket_names()
+
+            logger.info("Returning %d bucket choices", len(names))
+            return ExtensionResult(
+                rc=0,
+                message=f"Retrieved {len(names)} S3 buckets",
+                values=names,
+            )
+        except ExecutionError as e:
+            logger.error("Returning no bucket choices: %s", e.message)
+            return ExtensionResult(rc=1, message=e.message, values=[])
+        except Exception as e:
+            message = f"Failed to retrieve the S3 bucket choices: {e}"
+            logger.error("%s", message)
+            return ExtensionResult(rc=1, message=message, values=[])
 
 
     # ============================================================================

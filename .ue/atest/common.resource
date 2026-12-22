@@ -4,5 +4,5 @@ Library          %{UE_CLAUDE_CODE_UAC_LIBRARY_PATH}/robot/UACLibrary.py
 
 
 *** Variables ***
-${AGENT}         ${EMPTY}    # Set by the testing skill — shared by all suites
+${AGENT}         AGT_LX_USERVERSE    # Set by the testing skill — shared by all suites
 

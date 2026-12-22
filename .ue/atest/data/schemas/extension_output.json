@@ -1,0 +1,215 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ue-aws-object-storage-demo Extension Output",
+  "description": "Schema of the unv_output object produced by Extension.build_result (src/extension.py). Covers both actions (List Objects, Upload File) and the failure result shape.",
+  "type": "object",
+  "properties": {
+    "exit_code": {
+      "type": "integer",
+      "description": "Return code of the run: 0 success, 1 execution failure, 20 validation error."
+    },
+    "status_description": {
+      "type": "string",
+      "description": "Status message of the run, for example 'Success: Listed 42 objects in bucket my-bucket'."
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Extension identification written by build_result.",
+      "properties": {
+        "version": {
+          "type": "string",
+          "description": "EXTENSION_VERSION of src/extension.py."
+        },
+        "extension": {
+          "type": "string",
+          "description": "EXTENSION_NAME of src/extension.py."
+        }
+      },
+      "required": ["version", "extension"],
+      "additionalProperties": false
+    },
+    "input_fields": {
+      "type": "object",
+      "description": "Serialized input fields as produced by InputFields.to_dict(): SingleChoice unwrapped to the selected string, Text unwrapped to the string value, Credential kept as a full dict, unset fields present as null, previous_output present only when it carries values.",
+      "properties": {
+        "action": {
+          "type": ["string", "null"],
+          "description": "Selected action value: 'List Objects' or 'Upload File'."
+        },
+        "aws_credential": {
+          "type": ["object", "null"],
+          "description": "Full credential dict (dataclasses.asdict of Credential) when a credential was sent, otherwise null.",
+          "properties": {
+            "user": {
+              "type": ["string", "null"],
+              "description": "AWS access key ID."
+            },
+            "password": {
+              "type": ["string", "null"],
+              "description": "AWS secret access key."
+            },
+            "token": {
+              "type": ["string", "null"],
+              "description": "Optional AWS session token."
+            },
+            "passphrase": {
+              "type": ["string", "null"],
+              "description": "Unused credential attribute."
+            }
+          },
+          "required": ["user", "password", "token", "passphrase"],
+          "additionalProperties": false
+        },
+        "region": {
+          "type": ["string", "null"],
+          "description": "Selected AWS region."
+        },
+        "bucket": {
+          "type": ["string", "null"],
+          "description": "Selected S3 bucket, or null when the field is hidden."
+        },
+        "local_file": {
+          "type": ["string", "null"],
+          "description": "Typed local_file value; null or empty string for the List Objects action."
+        },
+        "object_key": {
+          "type": ["string", "null"],
+          "description": "Typed object_key value; null or empty string for the List Objects action."
+        },
+        "previous_output": {
+          "type": "object",
+          "description": "Output fields of the previous run (OutputFields.to_dict()); present only when at least one output field was sent back.",
+          "properties": {
+            "object_count": {
+              "type": "string",
+              "description": "Previous run object_count as a string."
+            },
+            "uploaded_bucket": {
+              "type": "string",
+              "description": "Previous run uploaded_bucket."
+            },
+            "uploaded_object_key": {
+              "type": "string",
+              "description": "Previous run uploaded_object_key."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "action",
+        "aws_credential",
+        "region",
+        "bucket",
+        "local_file",
+        "object_key"
+      ],
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "description": "Action result. List Objects sets object_count/objects/truncated; Upload File sets bucket/object_key; every failure sets error. No key is guaranteed for all runs.",
+      "properties": {
+        "object_count": {
+          "type": "integer",
+          "description": "Total number of objects in the bucket over every page (ActionOutput._listing_result: int(self.listing.object_count)). List Objects only."
+        },
+        "objects": {
+          "type": "array",
+          "description": "Retained records in the order S3 returned them, at most the inline record cap entries. List Objects only.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "Object key."
+              },
+              "size": {
+                "type": "integer",
+                "description": "Size of the object in bytes."
+              },
+              "last_modified": {
+                "type": "string",
+                "description": "Last modified timestamp as an ISO 8601 UTC string with an explicit +00:00 offset, for example '2026-12-20T11:02:44+00:00'."
+              }
+            },
+            "required": ["key", "size", "last_modified"],
+            "additionalProperties": false
+          }
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "True when object_count exceeds the inline record cap. List Objects only."
+        },
+        "bucket": {
+          "type": "string",
+          "description": "Bucket the object was written to. Upload File only."
+        },
+        "object_key": {
+          "type": "string",
+          "description": "Object key the file was written to, exactly as typed. Upload File only."
+        },
+        "error": {
+          "type": "object",
+          "description": "Error record written by ErrorRecord.build on any failure.",
+          "properties": {
+            "category": {
+              "type": "string",
+              "description": "Failure category that starts the status description, for example 'Validation Error', 'Authentication Error', 'Permission Error', 'Bucket Error', 'Connection Error', 'Execution Error'."
+            },
+            "description": {
+              "type": "string",
+              "description": "Failure reason with the category prefix removed."
+            },
+            "path": {
+              "type": "string",
+              "description": "Resolved local_file path; present only for the local_file validation failures of the Upload File action."
+            }
+          },
+          "required": ["category", "description"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "errors": {
+      "type": "array",
+      "description": "Error entries collected by ExtensionManager.add_error: empty on success, one or more entries on failure.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Exception class name, for example 'LocalFileNotFoundError'."
+          },
+          "message": {
+            "type": "string",
+            "description": "Exception message."
+          },
+          "exit_code": {
+            "type": "integer",
+            "description": "Exit code of the exception."
+          },
+          "field": {
+            "type": "string",
+            "description": "Field the error was collected for, when supplied."
+          },
+          "value": {
+            "type": ["string", "null"],
+            "description": "Field value the error was collected for, when supplied."
+          }
+        },
+        "required": ["type", "message", "exit_code"]
+      }
+    }
+  },
+  "required": [
+    "exit_code",
+    "status_description",
+    "metadata",
+    "input_fields",
+    "result",
+    "errors"
+  ],
+  "additionalProperties": false
+}

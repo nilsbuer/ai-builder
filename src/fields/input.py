@@ -1,8 +1,9 @@
 """InputFields dataclass for input parsing and validation."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields as dataclass_fields, asdict
+from enum import StrEnum
 from pathlib import Path
-from typing import Optional, Any, Dict, List, get_type_hints, Union, get_origin, get_args
+from typing import Optional, Union, get_type_hints, get_origin, get_args
 from fields.output import OutputFields
 from fields.types import (
     Text,
@@ -17,42 +18,41 @@ from fields.types import (
 )
 from exceptions import DataValidationError
 from manager import ExtensionManager
-from dataclasses import fields as dataclass_fields
-from dataclasses import asdict
 
 extension_manager = ExtensionManager()
+
+
+class ActionName(StrEnum):
+    """The actions the extension exposes.
+
+    The values match the choice values of the ``action`` field in template.json
+    and are used as the keys of the action mapper.
+    """
+
+    LIST_OBJECTS = "List Objects"
+    UPLOAD_FILE = "Upload File"
 
 
 @dataclass
 class InputFields:
     """Input fields from UAC with validation.
 
-    Define fields based on your template.json fields using wrapper types.
-    All fields should use wrapper types from fields.types for type safety.
+    The field set is deliberately minimal: the action to execute, the AWS
+    credential, the region and the bucket for both actions, and the local file
+    path plus object key for the Upload File action only.
 
-    All user-defined fields should be Optional[Type] = None
-    - UAC Controller enforces required field validation (template.json)
-    - By the time fields reach the extension, they may be None
-    - Only validate fields that have values (check for None first)
+    All user-defined fields are Optional - the UAC Controller enforces the
+    required, choice and visibility constraints of template.json. Validation in
+    this file covers only the constraints the template cannot express.
     """
 
     # User-defined fields - ALWAYS Optional, even if required in template.json
     action: Optional[SingleChoice] = None
-
-    # Define your extension's fields here using wrapper types
-    # Example fields:
-    # resource_name: Optional[Text] = None
-    # timeout: Optional[Integer] = None
-    # api_credential: Optional[Credential] = None
-    # tags: Optional[MultiChoice] = None
-
-    # Script fields - use Script wrapper (UAC returns temp file path)
-    # sql_query: Optional[Script] = None
-    # json_payload: Optional[Script] = None
-
-    # Control fields - use MultiChoice for multi-select options
-    # stdout_options: Optional[MultiChoice] = None
-    # output_options: Optional[MultiChoice] = None
+    aws_credential: Optional[Credential] = None
+    region: Optional[SingleChoice] = None
+    bucket: Optional[SingleChoice] = None
+    local_file: Optional[Text] = None
+    object_key: Optional[Text] = None
 
     # Previous run output (auto-populated for re-runs)
     previous_output: Optional[OutputFields] = None
@@ -228,10 +228,7 @@ class InputFields:
             return
 
         # Call validation methods
-        self._validate_action()
-        # Add your validation methods here
-        # self._validate_resource_name()
-        # self._validate_timeout()
+        self._validate_upload_fields()
 
         # Raise once if errors collected
         if extension_manager.has_errors():
@@ -239,99 +236,54 @@ class InputFields:
                 f"Validation failed with {extension_manager.error_count()} error(s)"
             )
 
-    def _validate_action(self):
-        """Validate action field (SingleChoice wrapper).
+    @property
+    def action_name(self) -> Optional[str]:
+        """Return the selected action name, or None when no action was sent."""
+        return self.action.value if self.action is not None else None
 
-        Only validate fields with values - check for None first.
+    @property
+    def region_name(self) -> Optional[str]:
+        """Return the selected region name, or None when no region was sent."""
+        return self.region.value if self.region is not None else None
+
+    @property
+    def bucket_name(self) -> Optional[str]:
+        """Return the selected bucket name, or None when no bucket was sent."""
+        return self.bucket.value if self.bucket is not None else None
+
+    @property
+    def local_file_path(self) -> Optional[str]:
+        """Return the typed local_file value, or None when the field is absent."""
+        return self.local_file.value if self.local_file is not None else None
+
+    @property
+    def object_key_value(self) -> Optional[str]:
+        """Return the typed object_key value, or None when the field is absent."""
+        return self.object_key.value if self.object_key is not None else None
+
+    def _validate_upload_fields(self) -> None:
+        """Validate the cross-field rule of the Upload File action.
+
+        The template expresses the constraint with showIf/requireIfVisible, so
+        the UAC Controller normally enforces it. The check here covers the case
+        where the extension is invoked with the Upload File action and an empty
+        local_file or object_key (UAC sends empty strings for hidden fields).
         """
-        # ALWAYS check for None first - only validate if field has a value
-        if self.action is not None:
-            valid_actions = ["create", "delete", "update", "list"]  # Define your actions
-            # Access SingleChoice value via .value property
-            if self.action.value not in valid_actions:
-                exc = DataValidationError(
-                    f"Invalid action '{self.action.value}'. Valid actions: {', '.join(valid_actions)}"
-                )
-                extension_manager.add_error(exc, field="action", value=self.action.value)
+        if self.action_name != ActionName.UPLOAD_FILE:
+            return
 
-    # Add your validation methods here
-    # Always check for None first - only validate fields with values
-    #
-    # def _validate_resource_name(self):
-    #     """Validate resource_name field (Text wrapper)."""
-    #     # Always check for None first
-    #     if self.resource_name is not None:
-    #         # Access Text value via .value property
-    #         if len(self.resource_name.value) == 0 or len(self.resource_name.value) > 255:
-    #             exc = DataValidationError("resource_name must be 1-255 characters")
-    #             extension_manager.add_error(
-    #                 exc, field="resource_name", value=self.resource_name.value
-    #             )
-    #
-    # def _validate_timeout(self):
-    #     """Validate timeout field (Integer wrapper)."""
-    #     # Always check for None first - only validate if field has a value
-    #     if self.timeout is not None:
-    #         # Access Integer value via .value property
-    #         if self.timeout.value < 1:
-    #             exc = DataValidationError("timeout must be >= 1")
-    #             extension_manager.add_error(exc, field="timeout", value=self.timeout.value)
-    #
-    # def _validate_sql_query(self):
-    #     """Validate sql_query script field (Script wrapper)."""
-    #     # Always check for None first - only validate if field has a value
-    #     if self.sql_query is not None:
-    #         # Validate file exists using Script wrapper method
-    #         if not self.sql_query.exists():
-    #             exc = DataValidationError("SQL query file not found")
-    #             extension_manager.add_error(exc, field="sql_query")
-    #             return
-    #
-    #         # Read content using Script wrapper method
-    #         try:
-    #             content = self.sql_query.read()
-    #             if not content.strip():
-    #                 exc = DataValidationError("SQL query cannot be empty")
-    #                 extension_manager.add_error(exc, field="sql_query")
-    #         except Exception as e:
-    #             exc = DataValidationError(f"Failed to read SQL query: {str(e)}")
-    #             extension_manager.add_error(exc, field="sql_query")
-    #
-    # def _validate_headers(self):
-    #     """Validate headers array field (Array wrapper).
-    #
-    #     IMPORTANT: UAC sends arrays in FLATTENED format!
-    #     Task definition has: {"name": "X", "value": "Y"}
-    #     UAC transforms to: {"X": "Y"}
-    #
-    #     See Array class documentation in fields/types.py for details.
-    #     """
-    #     # Always check for None first - only validate if field has a value
-    #     if self.headers is not None:
-    #         # Access Array pairs (list of flattened dicts)
-    #         header_list = self.headers.pairs
-    #
-    #         for idx, header in enumerate(header_list):
-    #             # Check if dictionary is empty
-    #             if not header:
-    #                 exc = DataValidationError(f"Header at index {idx} is empty")
-    #                 extension_manager.add_error(exc, field="headers", index=idx)
-    #                 continue
-    #
-    #             # Extract key from flattened format: {"X": "Y"}
-    #             # Do NOT check for "name" property - it doesn't exist!
-    #             header_name = next(iter(header.keys()), "")
-    #             if not header_name:
-    #                 exc = DataValidationError(
-    #                     f"Header at index {idx} must have a non-empty name"
-    #                 )
-    #                 extension_manager.add_error(exc, field="headers", index=idx)
-    #                 continue
-    #
-    #             # Optional: validate header value
-    #             header_value = header[header_name]
-    #             if header_value is None:
-    #                 exc = DataValidationError(
-    #                     f"Header '{header_name}' at index {idx} has null value"
-    #                 )
-    #                 extension_manager.add_error(exc, field="headers", index=idx)
+        if not self.local_file_path or not self.local_file_path.strip():
+            exc = DataValidationError(
+                "local_file must not be empty when action is "
+                f"'{ActionName.UPLOAD_FILE}'"
+            )
+            extension_manager.add_error(exc, field="local_file", value=self.local_file_path)
+
+        if not self.object_key_value or not self.object_key_value.strip():
+            exc = DataValidationError(
+                "object_key must not be empty when action is "
+                f"'{ActionName.UPLOAD_FILE}'"
+            )
+            extension_manager.add_error(
+                exc, field="object_key", value=self.object_key_value
+            )

@@ -10,20 +10,28 @@ from fields.types import Text
 class OutputFields:
     """Real-time output fields for UAC UI updates.
 
-    Define fields for progress tracking during execution.
-    These fields sync with the UAC UI in real-time and are available
-    in subsequent re-runs via InputFields.previous_output.
+    The extension carries three output fields, each set only by the action that
+    produces it:
 
-    All output fields should use the Text wrapper type.
+    - ``object_count`` - total number of objects of the bucket, set by a
+      successful List Objects run.
+    - ``uploaded_bucket`` - bucket the object was written to, set by a
+      successful Upload File run.
+    - ``uploaded_object_key`` - object key the file was written to, set by a
+      successful Upload File run.
+
+    The field variables of the upload pair are named ``uploaded_bucket`` and
+    ``uploaded_object_key`` (not ``bucket`` and ``object_key``) because field
+    names are unique within a template and the input fields already use those
+    names. The Extension Output result object of the Upload File action carries
+    the values under the keys ``bucket`` and ``object_key``.
+
+    All output fields use the Text wrapper type.
     """
 
-    # Define your progress tracking fields here using Text wrapper
-    # Example fields:
-    # status: Optional[Text] = None
-    # progress: Optional[Text] = None
-    # current_item: Optional[Text] = None
-    # items_processed: Optional[Text] = None
-    # last_processed_id: Optional[Text] = None
+    object_count: Optional[Text] = None
+    uploaded_bucket: Optional[Text] = None
+    uploaded_object_key: Optional[Text] = None
 
     def update(self, **fields):
         """Update fields and sync with UAC UI in real-time.
@@ -53,14 +61,7 @@ class OutputFields:
         return result
 
     def clear(self):
-        """Reset all fields to None.
-
-        Update this method to match your defined fields.
-        """
-        # Add your fields here
-        # self.status = None
-        # self.progress = None
-        # self.current_item = None
-        # self.items_processed = None
-        # self.last_processed_id = None
-        pass
+        """Reset all fields to None."""
+        self.object_count = None
+        self.uploaded_bucket = None
+        self.uploaded_object_key = None

@@ -3,7 +3,7 @@ extension:
   version: "1.0.0"
   api_level: "1.6.0"
   requires_python: ">=3.14"
-  zip_safe: True
+  zip_safe: False
 owner:
   name: nbuer
   organization: Stonebranch Inc.
