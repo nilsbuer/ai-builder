@@ -7,3 +7,6 @@
 {"timestamp": "2026-12-22T15:56:52-05:00", "work_item_id": "initial-1", "event_type": "phase_completed", "phase": "implementation"}
 {"timestamp": "2026-12-22T15:56:52-05:00", "work_item_id": "initial-1", "event_type": "phase_started", "phase": "testing", "start_commit": "d80f8505fa4b384659f7e32370ef65ac095b08e4"}
 {"timestamp": "2026-12-22T16:01:02-05:00", "work_item_id": "initial-1", "event_type": "phase_completed", "phase": "testing"}
+{"timestamp": "2026-12-22T16:03:25-05:00", "work_item_id": "initial-1", "event_type": "phase_started", "phase": "close-work-item", "start_commit": "52a636427048c616aeaa0ed927d43a4d2a30878d"}
+{"timestamp": "2026-12-22T16:03:25-05:00", "work_item_id": "initial-1", "event_type": "work_item_closed", "closed_by": "decided_automatically"}
+{"timestamp": "2026-12-22T16:03:25-05:00", "work_item_id": "initial-1", "event_type": "phase_completed", "phase": "close-work-item"}
